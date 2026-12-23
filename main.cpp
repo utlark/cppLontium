@@ -1,5 +1,7 @@
+#include <chrono>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "GpioDevice.h"
@@ -66,11 +68,12 @@ const std::map<std::string, std::vector<uint8_t>> edidMap = {
 };
 // clang-format on
 
-AppConfig ParseArgs (const int argc, char **argv)
+static AppConfig ParseArgs (const int argc, char **argv)
 {
     cxxopts::Options options("lontium-config", "Lontium configurator utility\n");
     options.set_width(100);
 
+    // clang-format off
     options.add_options()
             ("h,help", "Print usage")
             ("i,info", "Print video info")
@@ -93,6 +96,7 @@ AppConfig ParseArgs (const int argc, char **argv)
         std::cout << std::endl << "Example: " << argv[0] << " --dev=/dev/i2c-1 --devt=/dev/i2c-2" << std::endl;
         std::exit(1);
     }
+    // clang-format on
 
     AppConfig config;
     if (!parse.count("dev"))
@@ -130,7 +134,16 @@ AppConfig ParseArgs (const int argc, char **argv)
     return config;
 }
 
-void InitLontium (LontiumDevice &dev, const std::vector<uint8_t> &edid)
+static void ConfigureLontium (LontiumDevice &dev)
+{
+    dev.RxReset();
+    dev.LvdsInit();
+    dev.LockDetect();
+    dev.LvdsSoftReset();
+    dev.ColorConfig();
+}
+
+static void InitLontium (LontiumDevice &dev, const std::vector<uint8_t> &edid)
 {
     if (!dev.CheckChipId())
         throw std::runtime_error("Chip ID mismatch");
@@ -139,11 +152,31 @@ void InitLontium (LontiumDevice &dev, const std::vector<uint8_t> &edid)
     dev.SetEDID(edid);
     dev.SetHPD(LontiumDevice::Value::ON);
 
-    dev.RxReset();
-    dev.LvdsInit();
-    dev.LockDetect();
-    dev.LvdsSoftReset();
-    dev.ColorConfig();
+    ConfigureLontium(dev);
+}
+
+static bool WaitForInputClockStabilization (const std::vector<LontiumDevice> &devices)
+{
+    for (int i = 0; i < 300; i++) // до 15 секунд (300 x 50 мс)
+    {
+        bool rxStable = true;
+        for (const auto &dev : devices)
+            rxStable = rxStable && dev.HdmiRxIsStable();
+
+        if (rxStable)
+        {
+            bool hsyncStable = true;
+            for (const auto &dev : devices)
+                hsyncStable = hsyncStable && dev.HsyncIsStable();
+
+            if (hsyncStable)
+                return true;
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    return false;
 }
 
 int main (const int argc, char **argv)
@@ -156,11 +189,47 @@ int main (const int argc, char **argv)
             resetGpio.SetValue(GpioDevice::Value::HIGH);
 
             auto &edid = edidMap.at(appConfig.edid);
+
+            std::vector<LontiumDevice> devices;
+            devices.reserve(appConfig.devices.size());
             for (auto &devPath : appConfig.devices)
             {
                 std::cout << "Init device: " << devPath << " with EDID=" << appConfig.edid << std::endl;
-                LontiumDevice dev(devPath, appConfig.lontiumConfig);
-                InitLontium(dev, edid);
+                devices.emplace_back(devPath, appConfig.lontiumConfig);
+                InitLontium(devices.back(), edid);
+            }
+
+            bool hdmiSignalDetected = true;
+            auto timepoint          = std::chrono::steady_clock::now();
+
+            for (;;)
+            {
+                std::this_thread::sleep_until(timepoint + std::chrono::milliseconds(50));
+                timepoint = std::chrono::steady_clock::now();
+
+                if (devices.front().TmdsClockIsActive())
+                {
+                    if (!hdmiSignalDetected)
+                    {
+                        hdmiSignalDetected = true;
+                        std::cout << "TMDS clock active" << std::endl;
+                        std::cout << "Waiting for the stabilization of HDMI Rx clock..." << std::endl;
+
+                        if (WaitForInputClockStabilization(devices))
+                            std::cout << "Rx clock stabilization OK." << std::endl;
+                        else
+                            std::cout << "Rx clock stabilization FAILED." << std::endl;
+
+                        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                        for (auto &dev : devices)
+                            ConfigureLontium(dev);
+                    }
+                }
+                else if (hdmiSignalDetected)
+                {
+                    hdmiSignalDetected = false;
+                    std::cout << "No TMDS clock" << std::endl;
+                }
             }
         }
         else
