@@ -5,7 +5,7 @@
 #include <string>
 
 /**
- * Selects the number of LVDS channels to use (single or dual link)
+ * Selects the number of LVDS channels: single or dual link.
  */
 enum class ChannelWidth : uint8_t
 {
@@ -14,16 +14,16 @@ enum class ChannelWidth : uint8_t
 };
 
 /**
- * Determines how sync signals are handled in the LVDS output
+ * Selects how the LVDS output carries sync signals.
  */
 enum class SyncMode : uint8_t
 {
-    DE_Mode   = 0x20, // Data Enable mode (separate DE signal)
-    Sync_Mode = 0x00  // Sync-on-Green mode (composite sync signals)
+    DE   = 0x20, // Data Enable mode with a separate DE signal
+    Sync = 0x00  // Sync-on-Green mode with composite sync signals
 };
 
 /**
- * Sets the number of bits per color channel
+ * Sets the number of bits per color channel.
  */
 enum class ColorDepth : uint8_t
 {
@@ -32,102 +32,112 @@ enum class ColorDepth : uint8_t
 };
 
 /**
- * Swaps the data channels between LVDS ports
+ * Swaps the data channels between the LVDS ports.
  */
 enum class CDPortSwap : uint8_t
 {
     Disabled = 0x00, // Normal operation
-    Enabled  = 0x02  // Enable channel-port swapping
+    Enabled  = 0x02  // Swap the channel ports
 };
 
 /**
- * Swaps red and blue color channels
+ * Swaps the red and blue color channels.
  */
 enum class RBColorSwap : uint8_t
 {
     Disabled = 0x00, // Normal RGB order
-    Enabled  = 0x01  // Enable red-blue color swap
+    Enabled  = 0x01  // Swap red and blue
 };
 
 /**
- * Master control for LVDS output stage
+ * Selects how the detected input sync polarities map to the LVDS output.
  */
-enum class LVDS_Output : uint8_t
+enum class SyncPolarity : uint8_t
+{
+    Auto = 0x00, // Invert active-low input syncs; output active-high (SDK behavior)
+    Keep = 0x01  // Pass the detected input polarity through unchanged (default)
+};
+
+/**
+ * Master control for the LVDS output stage.
+ */
+enum class LvdsOutput : uint8_t
 {
     Disabled = 0x00, // Disable LVDS output (power saving mode)
     Enabled  = 0x40  // Enable LVDS output
 };
 
 /**
- * Selects the data mapping format for LVDS output
+ * Selects the data mapping format for the LVDS output.
  */
-enum class LVDS_Map : uint8_t
+enum class LvdsMap : uint8_t
 {
-    VESA  = 0x00, // VESA standard mapping (most common for PC displays)
-    JEIDA = 0x80  // JEIDA standard mapping (common for Japanese displays)
+    VESA  = 0x00, // VESA mapping (common for PC displays)
+    JEIDA = 0x80  // JEIDA mapping (common for Japanese displays)
 };
 
 /**
- * Conversion mode for video/color formats
+ * Conversion mode for video and color formats.
  */
-enum class CP_Convert_Mode : uint8_t
+enum class CpConvertMode : uint8_t
 {
-    // Standard Definition Television formats (4:3 or 16:9)
-    // Examples: 480i, 480p (720x480), 576i, 576p (720x576)
+    // Standard-definition television formats (4:3 or 16:9), for example
+    // 480i, 480p (720x480), 576i, 576p (720x576).
     SDTV = 0x00,
 
-    // Standard Definition PC formats (4:3)
-    // Examples: 640x480 (VGA), 800x600 (SVGA), 1024x768 (XGA), 1152x864 (XGA+)
+    // Standard-definition PC formats (4:3), for example 640x480 (VGA),
+    // 800x600 (SVGA), 1024x768 (XGA), 1152x864 (XGA+).
     SDPC = 0x10,
 
-    // High Definition Television formats (16:9)
-    // Examples: 1280x720 (720p), 1920x1080 (1080p, 1080i)
+    // High-definition television formats (16:9), for example 1280x720
+    // (720p), 1920x1080 (1080p, 1080i).
     HDTV = 0x20,
 
-    // High Definition PC formats (16:9 / 16:10)
-    // Examples: 1366x768 (WXGA), 1600x900 (HD+), 1920x1200 (WUXGA), 2560x1440 (QHD)
+    // High-definition PC formats (16:9 or 16:10), for example 1366x768
+    // (WXGA), 1600x900 (HD+), 1920x1200 (WUXGA), 2560x1440 (QHD).
     HDPC = 0x30
 };
 
 struct LontiumConfig
 {
-    LVDS_Map        lvdsMap       = LVDS_Map::VESA;
-    LVDS_Output     lvdsOutput    = LVDS_Output::Enabled;
-    CP_Convert_Mode cpConvertMode = CP_Convert_Mode::HDTV;
-    ChannelWidth    channelWidth  = ChannelWidth::Dual;
-    SyncMode        syncMode      = SyncMode::Sync_Mode;
-    ColorDepth      colorDepth    = ColorDepth::Bit_8;
-    CDPortSwap      cDPortSwap    = CDPortSwap::Disabled;
-    RBColorSwap     rBColorSwap   = RBColorSwap::Disabled;
+    LvdsMap       lvdsMap       = LvdsMap::VESA;
+    LvdsOutput    lvdsOutput    = LvdsOutput::Enabled;
+    CpConvertMode cpConvertMode = CpConvertMode::HDTV;
+    ChannelWidth  channelWidth  = ChannelWidth::Dual;
+    SyncMode      syncMode      = SyncMode::Sync;
+    ColorDepth    colorDepth    = ColorDepth::Bit_8;
+    CDPortSwap    cdPortSwap    = CDPortSwap::Disabled;
+    RBColorSwap   rbColorSwap   = RBColorSwap::Disabled;
+    SyncPolarity  syncPolarity  = SyncPolarity::Keep;
 
-    static auto strToMap (const std::string &s) -> LVDS_Map
+    static auto strToMap (const std::string &s) -> LvdsMap
     {
         if (s == "vesa")
-            return LVDS_Map::VESA;
+            return LvdsMap::VESA;
         if (s == "jeida")
-            return LVDS_Map::JEIDA;
+            return LvdsMap::JEIDA;
         throw std::invalid_argument("Invalid mapping: " + s + ". Allowed: vesa|jeida");
     }
 
-    static auto strToOutput (const std::string &s) -> LVDS_Output
+    static auto strToOutput (const std::string &s) -> LvdsOutput
     {
         if (s == "on")
-            return LVDS_Output::Enabled;
+            return LvdsOutput::Enabled;
         if (s == "off")
-            return LVDS_Output::Disabled;
+            return LvdsOutput::Disabled;
         throw std::invalid_argument("Invalid output: " + s + ". Allowed: on|off");
     }
 
-    static auto strToCP (const std::string &s) -> CP_Convert_Mode
+    static auto strToCP (const std::string &s) -> CpConvertMode
     {
         if (s == "sdtv")
-            return CP_Convert_Mode::SDTV;
+            return CpConvertMode::SDTV;
         if (s == "sdpc")
-            return CP_Convert_Mode::SDPC;
+            return CpConvertMode::SDPC;
         if (s == "hdtv")
-            return CP_Convert_Mode::HDTV;
+            return CpConvertMode::HDTV;
         if (s == "hdpc")
-            return CP_Convert_Mode::HDPC;
+            return CpConvertMode::HDPC;
         throw std::invalid_argument("Invalid cp-mode: " + s + ". Allowed: sdtv|sdpc|hdtv|hdpc");
     }
 
@@ -143,9 +153,9 @@ struct LontiumConfig
     static auto strToSync (const std::string &s) -> SyncMode
     {
         if (s == "de")
-            return SyncMode::DE_Mode;
+            return SyncMode::DE;
         if (s == "sync")
-            return SyncMode::Sync_Mode;
+            return SyncMode::Sync;
         throw std::invalid_argument("Invalid sync: " + s + ". Allowed: de|sync");
     }
 
@@ -174,5 +184,14 @@ struct LontiumConfig
         if (s == "off")
             return RBColorSwap::Disabled;
         throw std::invalid_argument("Invalid rb-swap: " + s + ". Allowed: on|off");
+    }
+
+    static auto strToSyncPolarity (const std::string &s) -> SyncPolarity
+    {
+        if (s == "auto")
+            return SyncPolarity::Auto;
+        if (s == "keep")
+            return SyncPolarity::Keep;
+        throw std::invalid_argument("Invalid sync-polarity: " + s + ". Allowed: auto|keep");
     }
 };

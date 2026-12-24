@@ -1,0 +1,63 @@
+#!/bin/sh
+#
+# Configure the lontium devices....
+#
+
+LOG_PREFIX="lontium-config:"
+
+LOG="/var/log/lontium-recover.log"
+HEARTBEAT="/var/run/lontium-recover.heartbeat"
+
+case "$1" in
+start)
+    for i in /etc/profile.d/*.sh; do
+        [ -r "$i" ] && . "$i"
+    done
+
+    echo "$LOG_PREFIX Configure the lontium devices..."
+
+    case "${CELL_ID}:${MODIFICATION_ID}" in
+        64:2)
+            set -- --edid 1024x768 --cp-mode sdtv --channel-width single
+            ;;
+        71:2)
+            set --
+            ;;
+        *)
+            echo "unsupported CELL_ID=${CELL_ID:-?}/MODIFICATION_ID=${MODIFICATION_ID:-?}" >&2
+            exit 0
+            ;;
+    esac
+
+    rm -f "$HEARTBEAT"
+    lontium-config --dev /dev/i2c-4 --dev /dev/i2c-2 "$@"
+
+    for bl in /sys/class/backlight/backlight-1/bl_power /sys/class/backlight/backlight-2/bl_power; do
+        [ -w "$bl" ] && echo 0 > "$bl"
+    done
+    gpioset gpiochip0 21=1
+
+    (
+        while :; do
+            lontium-config --dev /dev/i2c-4 --dev /dev/i2c-2 "$@" --recover --recover-window 30 --recover-max 10 \
+                >> "$LOG" 2>&1
+            sleep 2
+        done
+    ) </dev/null >/dev/null 2>&1 &
+    exit 0
+    ;;
+stop)
+    pkill -f '^(/bin/sh )?([^ ]*/)?S11lontium-config start' 2>/dev/null || true
+    pkill -f '^([^ ]*/)?lontium-config .*--dev' 2>/dev/null || true
+    exit 0
+    ;;
+restart | reload)
+    "$0" stop
+    "$0" start
+    exit 0
+    ;;
+*)
+    echo "Usage: $0 {start|stop|restart}"
+    exit 1
+    ;;
+esac
