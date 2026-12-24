@@ -1,0 +1,51 @@
+#!/bin/sh
+#
+# Configure the lontium devices....
+#
+
+LOG_PREFIX="lontium-config:"
+
+case "$1" in
+start)
+    for i in /etc/profile.d/*.sh; do
+        [ -r "$i" ] && . "$i"
+    done
+
+    echo "$LOG_PREFIX Configure the lontium devices..."
+
+    if [ "$CELL_ID" = "64" ] && [ "$MODIFICATION_ID" = "2" ]; then
+        echo 0 >/sys/class/backlight/backlight-1/bl_power
+        [ -f /sys/class/backlight/backlight-2/bl_power ] && \
+            echo 0 >/sys/class/backlight/backlight-2/bl_power
+        gpioset gpiochip4 21=1
+
+        lontium-config --dev /dev/i2c-4 --dev /dev/i2c-2 \
+            --edid 1024x768 \
+            --cp-mode sdtv \
+            --channel-width single &
+    elif [ "$CELL_ID" = "71" ] && [ "$MODIFICATION_ID" = "2" ]; then
+        echo 0 >/sys/class/backlight/backlight-1/bl_power
+        [ -f /sys/class/backlight/backlight-2/bl_power ] && \
+            echo 0 >/sys/class/backlight/backlight-2/bl_power
+        gpioset gpiochip0 21=1
+
+        lontium-config --dev /dev/i2c-4 --dev /dev/i2c-2 &
+    else
+        echo "$LOG_PREFIX CELL_ID not supported. Nothing to do."
+    fi
+    ;;
+stop)
+    pkill -f "S11lontium-config start" 2>/dev/null || true
+    pkill -x lontium-config 2>/dev/null || true
+    ;;
+restart | reload)
+    "$0" stop
+    "$0" start
+    ;;
+*)
+    echo "Usage: $0 {start|stop|restart}"
+    exit 1
+    ;;
+esac
+
+exit $?
