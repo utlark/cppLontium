@@ -22,6 +22,12 @@ public:
 
     [[nodiscard]] bool CheckChipId () const;
 
+    [[nodiscard]] bool HdmiRxIsStable () const;
+
+    [[nodiscard]] bool HsyncIsStable () const;
+
+    [[nodiscard]] bool TmdsClockIsActive () const;
+
     void ColorConfig ();
 
     void LockDetect () const;

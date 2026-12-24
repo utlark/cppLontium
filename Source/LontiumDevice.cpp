@@ -3,7 +3,8 @@
 
 #include "LontiumDevice.h"
 
-LontiumDevice::LontiumDevice (const std::string &device, const LontiumConfig &config, const uint8_t addr) : _i2c(device, addr), _config(config) { }
+LontiumDevice::LontiumDevice (const std::string &device, const LontiumConfig &config, const uint8_t addr) : _i2c(device, addr), _config(config)
+{ }
 
 void LontiumDevice::SelectBank (const uint8_t bank) const
 {
@@ -42,6 +43,24 @@ bool LontiumDevice::CheckChipId () const
     if (const std::vector<uint8_t> idBytes = _i2c.ReadRegs(0x00, 3); idBytes[0] == 0x16 && idBytes[1] == 0x04)
         return true;
     return false;
+}
+
+bool LontiumDevice::HdmiRxIsStable () const
+{
+    SelectBank(0x80);
+    return (_i2c.ReadReg(0x44) & 0x08) != 0;
+}
+
+bool LontiumDevice::HsyncIsStable () const
+{
+    SelectBank(0x80);
+    return (_i2c.ReadReg(0x13) & 0x01) != 0;
+}
+
+bool LontiumDevice::TmdsClockIsActive () const
+{
+    SelectBank(0x80);
+    return (_i2c.ReadReg(0x43) & 0x80) != 0;
 }
 
 void LontiumDevice::ColorConfig ()
@@ -107,17 +126,24 @@ void LontiumDevice::LvdsInit ()
     _i2c.WriteReg(0x80, 0x08);
     _i2c.WriteReg(0x06, 0xe7);
 
-    SelectBank(0x80);
-    while ((_i2c.ReadReg(0x43) & 0x80) == 0x00) // Hdmi-Rx-Is-Stable
+    while (!TmdsClockIsActive())
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    while ((_i2c.ReadReg(0x13) & 0x01) == 0x00) // Hsync-Is-Stable
+    while (!HdmiRxIsStable())
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    while (!HsyncIsStable())
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
+    // clang-format off
     SelectBank(0x60);
     _i2c.WriteReg(
-        0x59, static_cast<uint8_t>(_config.lvdsMap) | static_cast<uint8_t>(_config.lvdsOutput) | static_cast<uint8_t>(_config.syncMode) | static_cast<uint8_t>(_config.colorDepth) |
-                  static_cast<uint8_t>(_config.cDPortSwap) | static_cast<uint8_t>(_config.rBColorSwap)
+            0x59, static_cast<uint8_t>(_config.lvdsMap)     |
+                        static_cast<uint8_t>(_config.lvdsOutput) |
+                        static_cast<uint8_t>(_config.syncMode)   |
+                        static_cast<uint8_t>(_config.colorDepth) |
+                        static_cast<uint8_t>(_config.cDPortSwap) |
+                        static_cast<uint8_t>(_config.rBColorSwap)
     );
+    // clang-format on
     if (_config.colorDepth == ColorDepth::Bit_8)
         _i2c.WriteReg(0x5f, 0x00);
     else
