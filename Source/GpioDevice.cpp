@@ -4,11 +4,10 @@
 
 #include "GpioDevice.h"
 
-GpioDevice::GpioDevice (std::string pin, const Direction direction, const Value value) : _pin(std::move(pin))
+GpioDevice::GpioDevice (std::string pin, const Direction direction) : _pin(std::move(pin))
 {
     Export();
     SetDirection(direction);
-    SetValue(value);
 }
 
 GpioDevice::~GpioDevice ()

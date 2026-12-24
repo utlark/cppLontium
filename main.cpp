@@ -134,25 +134,24 @@ static AppConfig ParseArgs (const int argc, char **argv)
     return config;
 }
 
+static void InitLontium (const LontiumDevice &dev, const std::vector<uint8_t> &edid)
+{
+    dev.SetHPD(LontiumDevice::Value::OFF);
+
+    if (!dev.CheckChipId())
+        throw std::runtime_error("Chip ID mismatch");
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+    dev.SetEDID(edid);
+    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+    dev.SetHPD(LontiumDevice::Value::ON);
+}
+
 static void ConfigureLontium (LontiumDevice &dev)
 {
     dev.RxReset();
     dev.LvdsInit();
-    dev.LockDetect();
-    dev.LvdsSoftReset();
     dev.ColorConfig();
-}
-
-static void InitLontium (LontiumDevice &dev, const std::vector<uint8_t> &edid)
-{
-    if (!dev.CheckChipId())
-        throw std::runtime_error("Chip ID mismatch");
-
-    dev.SetHPD(LontiumDevice::Value::OFF);
-    dev.SetEDID(edid);
-    dev.SetHPD(LontiumDevice::Value::ON);
-
-    ConfigureLontium(dev);
 }
 
 static bool WaitForInputClockStabilization (const std::vector<LontiumDevice> &devices)
@@ -161,13 +160,13 @@ static bool WaitForInputClockStabilization (const std::vector<LontiumDevice> &de
     {
         bool rxStable = true;
         for (const auto &dev : devices)
-            rxStable = rxStable && dev.HdmiRxIsStable();
+            rxStable &= dev.HdmiRxIsStable();
 
         if (rxStable)
         {
             bool hsyncStable = true;
             for (const auto &dev : devices)
-                hsyncStable = hsyncStable && dev.HsyncIsStable();
+                hsyncStable &= dev.HsyncIsStable();
 
             if (hsyncStable)
                 return true;
@@ -186,9 +185,10 @@ int main (const int argc, char **argv)
         if (const auto appConfig = ParseArgs(argc, argv); appConfig.workMode == WorkMode::Init)
         {
             const GpioDevice resetGpio(appConfig.resetPin);
-            resetGpio.SetValue(GpioDevice::Value::HIGH);
 
-            auto &edid = edidMap.at(appConfig.edid);
+            resetGpio.SetValue(GpioDevice::Value::LOW);
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            resetGpio.SetValue(GpioDevice::Value::HIGH);
 
             std::vector<LontiumDevice> devices;
             devices.reserve(appConfig.devices.size());
@@ -196,10 +196,12 @@ int main (const int argc, char **argv)
             {
                 std::cout << "Init device: " << devPath << " with EDID=" << appConfig.edid << std::endl;
                 devices.emplace_back(devPath, appConfig.lontiumConfig);
-                InitLontium(devices.back(), edid);
             }
 
-            bool hdmiSignalDetected = true;
+            for (auto &dev : devices)
+                InitLontium(dev, edidMap.at(appConfig.edid));
+
+            bool hdmiSignalDetected = false;
             auto timepoint          = std::chrono::steady_clock::now();
 
             for (;;)
@@ -220,7 +222,7 @@ int main (const int argc, char **argv)
                         else
                             std::cout << "Rx clock stabilization FAILED." << std::endl;
 
-                        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                        std::this_thread::sleep_for(std::chrono::milliseconds(350));
                         for (auto &dev : devices)
                             ConfigureLontium(dev);
                     }

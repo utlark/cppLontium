@@ -18,29 +18,29 @@ public:
 
     explicit LontiumDevice (const std::string &device, const LontiumConfig &config, uint8_t addr = 0x32);
 
-    [[nodiscard]] VideoInfo GetVideoInfo () const;
-
     [[nodiscard]] bool CheckChipId () const;
+
+    [[nodiscard]] bool TmdsClockIsActive () const;
 
     [[nodiscard]] bool HdmiRxIsStable () const;
 
     [[nodiscard]] bool HsyncIsStable () const;
 
-    [[nodiscard]] bool TmdsClockIsActive () const;
-
-    void ColorConfig ();
-
-    void LockDetect () const;
-
-    void LvdsInit ();
-
-    void LvdsSoftReset () const;
+    [[nodiscard]] VideoInfo GetVideoInfo () const;
 
     void RxReset () const;
 
-    void SetEDID (const std::vector<uint8_t> &values) const;
+    void LvdsSoftReset () const;
 
     void SetHPD (Value value) const;
+
+    void SetEDID (const std::vector<uint8_t> &values) const;
+
+    void LvdsInit ();
+
+    void LockDetect () const;
+
+    void ColorConfig ();
 
 private:
     I2cDevice     _i2c;

@@ -17,7 +17,7 @@ public:
         OUT = 1
     };
 
-    explicit GpioDevice (std::string pin, Direction direction = Direction::OUT, Value value = Value::LOW);
+    explicit GpioDevice (std::string pin, Direction direction = Direction::OUT);
 
     ~GpioDevice ();
 
