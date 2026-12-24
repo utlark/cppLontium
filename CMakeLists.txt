@@ -30,7 +30,7 @@ list_sources(. Sources "IN"
 target_sources(${TARGET_NAME} PRIVATE ${Sources})
 
 set(Os_Build_Options
-        $<$<COMPILE_LANGUAGE:CXX>: -Wno-pmf-conversions>
+        $<$<COMPILE_LANGUAGE:CXX>: -Wall -Wextra -Wno-pmf-conversions>
         -Wl,--gc-sections
         -fdata-sections
         -ffunction-sections
@@ -41,8 +41,8 @@ target_compile_options(${TARGET_NAME} PRIVATE ${Os_Build_Options})
 target_link_options(${TARGET_NAME} PRIVATE ${Os_Build_Options})
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-    target_compile_options(${TARGET_NAME} PRIVATE -O0 -g)
     target_link_options(${TARGET_NAME} PRIVATE -O0 -g)
+    target_compile_options(${TARGET_NAME} PRIVATE -O0 -g)
     target_compile_definitions(${TARGET_NAME} PRIVATE DEBUG)
 else ()
     target_compile_options(${TARGET_NAME} PRIVATE -Os)
